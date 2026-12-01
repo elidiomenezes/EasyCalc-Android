@@ -25,10 +25,19 @@ jobs:
           ctest --test-dir /tmp/broken --output-on-failure
       - name: Reproduce duplicate and orphaned PENDING record
         run: python3 ci/week11-day03/reproduce.py /tmp/broken/gateway iso8583/canonical-gateway/schema.sql broken
+      - name: Verify student command rejects duplicate records
+        run: |
+          set +e
+          python3 ci/week11-day03/reproduce.py /tmp/broken/gateway iso8583/canonical-gateway/schema.sql > /tmp/student-test.log 2>&1
+          result=$?
+          set -e
+          cat /tmp/student-test.log
+          test "$result" -eq 1
+          grep -F 'FAIL: Duplicate transaction records detected' /tmp/student-test.log
       - name: Build clean baseline
         run: |
           git worktree add --detach /tmp/clean 949dabaa3268d1be457c4a2243ee2509dc4aef11
           cmake -S /tmp/clean/iso8583/canonical-gateway -B /tmp/fixed -DCMAKE_BUILD_TYPE=Debug
           cmake --build /tmp/fixed -j2
       - name: Verify same workload against baseline
-        run: python3 ci/week11-day03/reproduce.py /tmp/fixed/gateway /tmp/clean/iso8583/canonical-gateway/schema.sql fixed
+        run: python3 ci/week11-day03/reproduce.py /tmp/fixed/gateway /tmp/clean/iso8583/canonical-gateway/schema.sql
