@@ -18,7 +18,7 @@ def port():
         s.bind(('127.0.0.1',0)); return s.getsockname()[1]
 
 day=datetime.datetime.now(datetime.timezone.utc).strftime('%m%d')
-def run(binary,schema,expected):
+def run(binary,schema,expected='fixed'):
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as listener:
         db=pathlib.Path(tmp)/'db.sqlite'
         with sqlite3.connect(db) as c: c.executescript(pathlib.Path(schema).read_text())
@@ -71,6 +71,9 @@ def run(binary,schema,expected):
                 if expected=='broken':
                     assert len(rows)==2 and rows[0][1] in ('PENDING','APPROVED') and rows[1][1]=='APPROVED', rows
                 else:
+                    if len(rows)>1:
+                        print(f'FAIL: Duplicate transaction records detected (expected 1, found {len(rows)})',flush=True)
+                        return 1
                     assert len(rows)==1 and rows[0][1]=='APPROVED',rows
                 print('PASS: expected concurrency outcome observed',flush=True)
             finally:
@@ -78,4 +81,7 @@ def run(binary,schema,expected):
                 try: proc.wait(3)
                 except subprocess.TimeoutExpired: proc.kill();proc.wait()
                 log.seek(0); print(log.read())
-if __name__=='__main__': run(*sys.argv[1:])
+if __name__=='__main__':
+    if len(sys.argv) not in (3,4) or (len(sys.argv)==4 and sys.argv[3] not in ('fixed','broken')):
+        sys.exit('Usage: reproduce.py GATEWAY SCHEMA [fixed|broken]')
+    sys.exit(run(*sys.argv[1:]))
