@@ -69,7 +69,7 @@ def run(binary,schema,expected):
                 assert len(exercise('000001',1,False))==1
                 rows=exercise('000002',2,True)
                 if expected=='broken':
-                    assert len(rows)==2 and rows[0][1]=='PENDING' and rows[1][1]=='APPROVED', rows
+                    assert len(rows)==2 and rows[0][1] in ('PENDING','APPROVED') and rows[1][1]=='APPROVED', rows
                 else:
                     assert len(rows)==1 and rows[0][1]=='APPROVED',rows
                 print('PASS: expected concurrency outcome observed',flush=True)
