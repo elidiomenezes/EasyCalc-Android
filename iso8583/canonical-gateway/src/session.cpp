@@ -70,8 +70,8 @@ void Session::record_transaction(const ParsedMessage& msg, const char* direction
     const std::string& stan=msg.fields[11];
     const std::string& rrn=msg.fields[37];
     const std::string day=transaction_date(msg.fields[13]);
-    auto tx=database_->begin_transaction();
     if(is_request){
+        {
         auto existing=database_->prepare(
             "SELECT id FROM transactions WHERE stan=:stan AND rrn=:rrn "
             "AND transaction_date=:day AND operation=:operation LIMIT 1");
@@ -79,7 +79,9 @@ void Session::record_transaction(const ParsedMessage& msg, const char* direction
         existing.bind(":rrn",std::string_view(rrn));
         existing.bind(":day",std::string_view(day));
         existing.bind(":operation",std::string_view(operation));
-        if(existing.step()) {tx.commit();return;}
+        if(existing.step()) return;
+        }
+        auto tx=database_->begin_transaction();
         if(!msg.present[4])return;
         const auto amount=static_cast<std::int64_t>(std::stoll(msg.fields[4]));
         auto insert=database_->prepare(
@@ -96,7 +98,9 @@ void Session::record_transaction(const ParsedMessage& msg, const char* direction
         const std::string received=now_utc();
         insert.bind(":created",std::string_view(received));
         (void)insert.step();
+        tx.commit();
     } else {
+        auto tx=database_->begin_transaction();
         if(!msg.present[39])return;
         auto update=database_->prepare(
             "UPDATE transactions SET status=:status, outcome_code=:code,completed_at=:completed "
@@ -113,8 +117,8 @@ void Session::record_transaction(const ParsedMessage& msg, const char* direction
         update.bind(":day",std::string_view(day));
         update.bind(":operation",std::string_view(operation));
         (void)update.step();
+        tx.commit();
     }
-    tx.commit();
 }
 
 void Session::observe_frames(std::string& pending,const char* data,std::size_t size,const char* direction) {
