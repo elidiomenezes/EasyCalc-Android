@@ -1,0 +1,57 @@
+name: Week 11 Day 3 source package
+on:
+  push:
+    branches: [exercise/week11-day03]
+    paths: ['.github/workflows/week11-day03-package.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare self-contained source tree
+        run: |
+          mkdir -p /tmp/w11d3/project/tests /tmp/w11d3/instructor_material/tests
+          src=iso8583/canonical-gateway
+          cp "$src/CMakeLists.txt" "$src/schema.sql" /tmp/w11d3/project/
+          cp -r "$src/include" "$src/src" "$src/tools" /tmp/w11d3/project/
+          cp "$src/tests/test_parser.cpp" /tmp/w11d3/project/tests/
+          cp ci/week11-day03/reproduce.py /tmp/w11d3/project/reproduce.py
+          sed -i '/# Hold a competing SQLite writer lock while both workers reach/d; /# their persistence path. WAL permits their unprotected SELECTs./d' /tmp/w11d3/project/reproduce.py
+          git diff HEAD 949dabaa3268d1be457c4a2243ee2509dc4aef11 -- "$src/src/session.cpp" | sed 's|iso8583/canonical-gateway/||g' > /tmp/w11d3/instructor_material/correction.patch
+          cp ci/day05/test_policy.py ci/day05/test_stress.py /tmp/w11d3/instructor_material/tests/
+      - name: Install dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake g++ libboost-dev libsqlite3-dev
+      - name: Verify project as distributed
+        run: |
+          cd /tmp/w11d3/project
+          cmake -S . -B /tmp/pkg-broken -DCMAKE_BUILD_TYPE=Debug
+          cmake --build /tmp/pkg-broken -j2
+          ctest --test-dir /tmp/pkg-broken --output-on-failure
+          set +e
+          python3 reproduce.py /tmp/pkg-broken/gateway schema.sql >/tmp/pkg-broken.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/pkg-broken.log
+          test "$rc" -eq 1
+          grep -F 'FAIL: Duplicate transaction records detected' /tmp/pkg-broken.log
+      - name: Validate correction patch and regressions
+        run: |
+          cp -r /tmp/w11d3/project /tmp/pkg-fixed-src
+          cd /tmp/pkg-fixed-src
+          patch -p1 < /tmp/w11d3/instructor_material/correction.patch
+          cmake -S . -B /tmp/pkg-fixed -DCMAKE_BUILD_TYPE=Debug
+          cmake --build /tmp/pkg-fixed -j2
+          ctest --test-dir /tmp/pkg-fixed --output-on-failure
+          python3 reproduce.py /tmp/pkg-fixed/gateway schema.sql
+          python3 /tmp/w11d3/instructor_material/tests/test_policy.py /tmp/pkg-fixed/gateway schema.sql
+          python3 /tmp/w11d3/instructor_material/tests/test_stress.py /tmp/pkg-fixed/gateway schema.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w11d3-source-package
+          path: /tmp/w11d3/
+          retention-days: 3
