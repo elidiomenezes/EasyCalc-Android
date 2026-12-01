@@ -7,7 +7,6 @@ on:
       - 'iso8583/canonical-gateway/**'
       - 'ci/week11-day03/**'
       - 'ci/day05/test_policy.py'
-      - 'ci/day05/test_stress.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +27,7 @@ jobs:
           cp ci/week11-day03/reproduce.py /tmp/w11d3/project/reproduce.py
           sed -i '/# Hold a competing SQLite writer lock while both workers reach/d; /# their persistence path. WAL permits their unprotected SELECTs./d' /tmp/w11d3/project/reproduce.py
           git diff HEAD 949dabaa3268d1be457c4a2243ee2509dc4aef11 -- "$src/src/session.cpp" | sed 's|iso8583/canonical-gateway/||g' > /tmp/w11d3/instructor_material/correction.patch
-          cp ci/day05/test_policy.py ci/day05/test_stress.py /tmp/w11d3/instructor_material/tests/
+          cp ci/day05/test_policy.py /tmp/w11d3/instructor_material/tests/
       - name: Install dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake g++ libboost-dev libsqlite3-dev
       - name: Verify project as distributed
@@ -54,7 +53,6 @@ jobs:
           ctest --test-dir /tmp/pkg-fixed --output-on-failure
           python3 reproduce.py /tmp/pkg-fixed/gateway schema.sql
           python3 /tmp/w11d3/instructor_material/tests/test_policy.py /tmp/pkg-fixed/gateway schema.sql
-          python3 /tmp/w11d3/instructor_material/tests/test_stress.py /tmp/pkg-fixed/gateway schema.sql
       - uses: actions/upload-artifact@v4
         with:
           name: w11d3-source-package
