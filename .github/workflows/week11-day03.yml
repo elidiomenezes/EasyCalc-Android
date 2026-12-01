@@ -1,0 +1,34 @@
+name: Week 11 Day 3 concurrency reproduction
+on:
+  push:
+    branches: [exercise/week11-day03]
+    paths:
+      - 'iso8583/canonical-gateway/**'
+      - 'ci/week11-day03/**'
+      - '.github/workflows/week11-day03.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake g++ libboost-dev libsqlite3-dev
+      - name: Build defective gateway
+        run: |
+          cmake -S iso8583/canonical-gateway -B /tmp/broken -DCMAKE_BUILD_TYPE=Debug
+          cmake --build /tmp/broken -j2
+          ctest --test-dir /tmp/broken --output-on-failure
+      - name: Reproduce duplicate and orphaned PENDING record
+        run: python3 ci/week11-day03/reproduce.py /tmp/broken/gateway iso8583/canonical-gateway/schema.sql broken
+      - name: Build clean baseline
+        run: |
+          git worktree add --detach /tmp/clean 949dabaa3268d1be457c4a2243ee2509dc4aef11
+          cmake -S /tmp/clean/iso8583/canonical-gateway -B /tmp/fixed -DCMAKE_BUILD_TYPE=Debug
+          cmake --build /tmp/fixed -j2
+      - name: Verify same workload against baseline
+        run: python3 ci/week11-day03/reproduce.py /tmp/fixed/gateway /tmp/clean/iso8583/canonical-gateway/schema.sql fixed
