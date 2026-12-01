@@ -67,8 +67,9 @@ with tempfile.TemporaryDirectory() as temp:
     with sqlite3.connect(db) as con:con.executescript(Path(SCHEMA).read_text())
     env=dict(os.environ,ISO8583_DB_PATH=str(db),ISO8583_UPSTREAM_TIMEOUT_MS="6000",
              ISO8583_IDLE_TIMEOUT_MS="6000")
+    log=open(Path(temp)/"gateway.log","w+")
     p=subprocess.Popen([BIN,f"127.0.0.1:{listen}",f"127.0.0.1:{authport}"],
-                       env=env,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
+                       env=env,stdout=subprocess.DEVNULL,stderr=log,text=True)
     try:
         for _ in range(100):
             try:
@@ -117,5 +118,10 @@ with tempfile.TemporaryDirectory() as temp:
     finally:
         p.terminate()
         try:p.wait(timeout=3)
-        except subprocess.TimeoutExpired:p.kill()
+        except subprocess.TimeoutExpired:p.kill();p.wait()
+        log.seek(0)
+        messages=log.read().splitlines()
+        for line in messages:
+            if "error" in line.lower() or "fail" in line.lower() or "busy" in line.lower() or "lock" in line.lower(): print(line,flush=True)
+        log.close()
         stop.set();thread.join(timeout=2)
