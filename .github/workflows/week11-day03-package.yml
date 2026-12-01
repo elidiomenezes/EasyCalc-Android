@@ -2,7 +2,12 @@ name: Week 11 Day 3 source package
 on:
   push:
     branches: [exercise/week11-day03]
-    paths: ['.github/workflows/week11-day03-package.yml']
+    paths:
+      - '.github/workflows/week11-day03-package.yml'
+      - 'iso8583/canonical-gateway/**'
+      - 'ci/week11-day03/**'
+      - 'ci/day05/test_policy.py'
+      - 'ci/day05/test_stress.py'
   workflow_dispatch:
 permissions:
   contents: read
