@@ -1,0 +1,17 @@
+name: W11D3 export frozen gateway
+on:
+  push:
+    branches: [ci/w11d3-expiration-acceptance]
+    paths: ['.github/workflows/w11d3-export-frozen.yml']
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 949dabaa3268d1be457c4a2243ee2509dc4aef11
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w11d3-canonical-source
+          path: iso8583/canonical-gateway/
+          retention-days: 1
