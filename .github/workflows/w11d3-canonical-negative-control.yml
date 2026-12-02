@@ -1,0 +1,13 @@
+name: W11D3 canonical negative control
+on:
+  push:
+    branches: [ci/w11d3-expiration-acceptance]
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libboost-dev libsqlite3-dev
+      - run: cmake -S iso8583/canonical-gateway -B /tmp/gateway-build -DBUILD_TESTING=OFF && cmake --build /tmp/gateway-build -j2
+      - run: python3 .github/w11d3-negative-control.py /tmp/gateway-build/gateway iso8583/canonical-gateway/schema.sql
