@@ -1,0 +1,36 @@
+name: Week 11 Day 4 merchant permissions
+on:
+  push:
+    branches: [exercise/week11-day04]
+    paths:
+      - 'iso8583/canonical-gateway/**'
+      - 'ci/week11-day04/**'
+      - '.github/workflows/week11-day04.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake g++ libboost-dev libsqlite3-dev
+      - name: Build unchanged gateway and run parser tests
+        run: |
+          cmake -S iso8583/canonical-gateway -B /tmp/w11d4 -DCMAKE_BUILD_TYPE=Debug
+          cmake --build /tmp/w11d4 -j2
+          ctest --test-dir /tmp/w11d4 --output-on-failure
+      - name: Confirm new policy is not implemented in starter
+        run: |
+          set +e
+          python3 ci/week11-day04/test_permissions.py /tmp/w11d4/gateway iso8583/canonical-gateway/schema.sql | tee /tmp/permissions.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          test "$rc" -eq 1
+          grep -F '4 permission/regression failures:' /tmp/permissions.log
+          grep -F 'FAIL: denied same operation other merchant:' /tmp/permissions.log
+          grep -F 'FAIL: refund denied:' /tmp/permissions.log
+          grep -F 'FAIL: different MTI same prefix:' /tmp/permissions.log
+          grep -F 'FAIL: live revocation:' /tmp/permissions.log
