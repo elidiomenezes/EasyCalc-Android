@@ -1,0 +1,27 @@
+name: Week 11 Day 4 source bundle
+on:
+  push:
+    branches: [exercise/week11-day04]
+    paths: ['.github/workflows/week11-day04-package.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage source and instructor tests
+        run: |
+          mkdir -p /tmp/bundle/project /tmp/bundle/instructor/tests
+          cp -a iso8583/canonical-gateway/. /tmp/bundle/project/
+          rm -f /tmp/bundle/project/CANONICAL.md
+          cp ci/week11-day04/test_permissions.py /tmp/bundle/instructor/tests/
+          cp ci/day05/test_regression.py /tmp/bundle/instructor/tests/
+          sed -i '/^sys.path.insert/d' /tmp/bundle/instructor/tests/test_permissions.py
+          cd /tmp/bundle
+          zip -qr /tmp/w11d4-source.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w11d4-source
+          path: /tmp/w11d4-source.zip
